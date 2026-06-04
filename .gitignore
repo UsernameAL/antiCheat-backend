@@ -1,0 +1,13 @@
+.env
+.env.local
+.DS_Store
+
+bin/
+tmp/
+var/
+coverage.out
+
+*.exe
+*.test
+
+.docker/
