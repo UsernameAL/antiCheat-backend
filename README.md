@@ -19,28 +19,50 @@ This project follows:
 ## Local Setup
 
 1. Copy `.env.example` to `.env`.
-2. Start dependencies:
+2. Update the container service hostnames in `.env`:
+
+```env
+DATABASE_URL=postgres://drafttrace:drafttrace@postgres:5432/drafttrace?sslmode=disable
+REDIS_ADDR=redis:6379
+```
+
+3. Pull and start dependencies:
 
 ```powershell
+docker compose pull
 docker compose up -d postgres redis
 ```
 
-3. Run migrations with your preferred Postgres migration tool. The `Makefile` target assumes `goose`:
+4. Apply the migration `Up` section:
 
-```powershell
-$env:DATABASE_URL="postgres://drafttrace:drafttrace@localhost:5432/drafttrace?sslmode=disable"
-goose -dir migrations postgres $env:DATABASE_URL up
+```bash
+sed '/-- +goose Down/,$d' migrations/0001_init.sql |
+  docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U drafttrace -d drafttrace
 ```
 
-4. Generate sqlc code:
+Do not pipe the complete migration file directly into `psql`; it also contains the Goose `Down` section that removes the tables.
+
+5. Seed development accounts if needed:
+
+```bash
+docker compose exec -T postgres psql -v ON_ERROR_STOP=1 -U drafttrace -d drafttrace < scripts/seed_dev.sql
+```
+
+6. Start the published backend image:
+
+```bash
+docker compose up -d api
+curl http://127.0.0.1:8080/healthz
+```
+
+The `api` service pulls `h3ll0thre/anticheat-backend:latest` from Docker Hub. Use `docker compose pull api` before restarting when a new image is published.
+
+## Source Development
+
+Generate sqlc code and run the API directly:
 
 ```powershell
 sqlc generate
-```
-
-5. Run the API:
-
-```powershell
 go run ./cmd/api
 ```
 
@@ -60,5 +82,5 @@ Expected checks after Go/sqlc/migration tools are installed:
 ```powershell
 sqlc generate
 go test ./...
-docker compose build api
+docker build -t drafttrace-backend .
 ```
